@@ -4,4 +4,4 @@ npm-debug.log
 .idea
 .env
 postgres_data
-*.zip
+.zip
