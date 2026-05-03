@@ -3,11 +3,11 @@ import os
 import streamlit as st
 import pandas as pd
 import requests
+from scraper import scrape_url
+from scraper import osint_handle_search
+from database import query, check_database
 
 sys.path.append(os.path.dirname(__file__))
-
-from database import query, check_database
-from scraper import scrape_url
 
 st.set_page_config(page_title="WebScraper Master", page_icon="🕷️", layout="wide")
 
@@ -30,7 +30,7 @@ with st.sidebar:
 
 st.title("Upravljanje s podatki")
 
-tab1, tab2, tab3 = st.tabs(["📋 Pregled baze", "🚀 Zaženi Scraper", "✍️ Ročni vnos"])
+tab1, tab2, tab3, tab4 = st.tabs(["📋 Pregled Baze", "🚀 Scraper", "✍️ Ročni vnos", "🕵️ OSINT Handle"])
 
 with tab1:
     st.subheader("Zadnji vpisi v bazi")
@@ -94,3 +94,19 @@ with tab3:
 
 if st.button("🔄 Osveži vse"):
     st.rerun()
+
+# google dork iskanje 
+with tab4:
+    st.header("🕵️ OSINT Iskalnik")
+    target_handle = st.text_input("Vnesi handle tarče:", key="input_handle")
+
+    if st.button("Zaženi iskanje"):
+        if target_handle:
+            with st.spinner("Iščem..."):
+                st.session_state.results = osint_handle_search(target_handle)
+        
+    if "results" in st.session_state and st.session_state.results:
+        for res in st.session_state.results:
+            st.write(f"Najdeno: {res['link']}")
+    elif "results" in st.session_state:
+        st.error("Google ni vrnil rezultatov. Poskusi čez 5 minut ali uporabi VPN.")

@@ -18,10 +18,6 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def query(sql, params=None):
-    """
-    Izvaja SQL ukaze. Avtomatsko zazna, ali gre za SELECT (vrne podatke)
-    ali za INSERT/UPDATE (izvede COMMIT).
-    """
     with SessionLocal() as session:
         try:
             statement = text(sql)
@@ -51,7 +47,6 @@ def query(sql, params=None):
             raise e
 
 def check_database():
-    """Preveri, če baza diha."""
     try:
         res = query("SELECT now() AS current_time")
         return res[0] if res else None

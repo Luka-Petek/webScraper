@@ -4,9 +4,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
 
-# Uvoz tvojih modulov
 from database import query, check_database
 from scraper import scrape_url
+from scraper import osint_handle_search
 
 app = FastAPI()
 

@@ -15,7 +15,8 @@ RUN pip install --no-cache-dir \
     beautifulsoup4 \
     fastapi \
     uvicorn \
-    sqlalchemy
+    sqlalchemy \
+    googlesearch-python
 # Kopiramo kodo
 COPY . .
 

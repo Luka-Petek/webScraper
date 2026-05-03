@@ -3,6 +3,8 @@ from bs4 import BeautifulSoup
 import hashlib
 from urllib.parse import urlparse
 from database import query 
+from googlesearch import search
+import time
 
 def normalize_url(input_url):
     parsed = urlparse(input_url)
@@ -115,3 +117,20 @@ def scrape_url(input_url):
     except Exception as e:
         mark_job_status(job['id'], 'failed', error=str(e))
         raise e
+
+def osint_handle_search(handle):
+    # Ena poizvedba, ki združi vse (manj možnosti za blokado)
+    q = f'"{handle}" (site:instagram.com OR site:github.com OR site:twitter.com)'
+    results = []
+    try:
+        for url in search(q, num_results=5, sleep_interval=10):
+            if url:
+                results.append({
+                    "platform": "Najdeno",
+                    "title": "Socialni profil",
+                    "link": url,
+                    "snippet": f"Rezultat za {handle}"
+                })
+    except Exception as e:
+        print(f"NAPAKA: {e}")
+    return results
