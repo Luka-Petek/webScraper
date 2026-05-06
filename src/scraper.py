@@ -1,10 +1,9 @@
+import re
 import requests
 from bs4 import BeautifulSoup
 import hashlib
 from urllib.parse import urlparse
 from database import query 
-from googlesearch import search
-import time
 
 def normalize_url(input_url):
     parsed = urlparse(input_url)
@@ -16,7 +15,6 @@ def clean_text(value=''):
     if not value:
         return ''
     return " ".join(value.split()).strip()
-
 
 def create_job(url):
     res = query(
@@ -36,101 +34,89 @@ def mark_job_status(job_id, status, error=None):
     """
     query(sql, {"id": job_id, "status": status, "error": error})
 
-def extract_items(soup):
-    items = []
-    
-    for tag in ['h1', 'h2', 'h3']:
-        for element in soup.find_all(tag, limit=50):
-            text = clean_text(element.get_text())
-            if text:
-                items.append({
-                    'item_type': 'heading',
-                    'selector': tag,
-                    'text': text,
-                    'href': None
-                })
-                
-    for element in soup.find_all('a', href=True, limit=100):
-        text = clean_text(element.get_text())
-        href = element.get('href')
-        if href:
-            items.append({
-                'item_type': 'link',
-                'selector': 'a[href]',
-                'text': text,
-                'href': href
-            })
-    return items
+# link za demo scrape-anje
+# http://host.docker.internal:8001/demo.html
+
+def analyze_content(soup):
+    findings = []
+    full_text = soup.get_text(separator=" ") 
+
+    #URE... matchanje dvopicja in st
+    time_pattern = r'\b((?:[01]?\d|2[0-3])[:.][0-5]\d(?:\s?[ap]m)?)\b'
+    times = re.findall(time_pattern, full_text, re.IGNORECASE)
+
+    for t in set(times):
+        findings.append({'type': 'CRITICAL_TIME', 'sel': 'regex', 'txt': t, 'href': 'Potencialna ura aktivnosti'})
+
+    #USERNAME & HANDLI (za wordlist moznih gesel)
+    user_pattern = r'@([A-Za-z0-9_.-]+)'
+    users = re.findall(user_pattern, full_text)
+
+    for u in set(users):
+        findings.append({'type': 'USER_HANDLE', 'sel': 'regex', 'txt': u, 'href': 'Najden handle'})
+
+    #EMAIL
+    email_pattern = r'[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,4}'
+    emails = re.findall(email_pattern, full_text, re.IGNORECASE)
+
+    for e in set(emails):
+        findings.append({'type': 'EMAIL', 'sel': 'regex', 'txt': e, 'href': 'Kontaktni podatek'})
+
+    #HOBIJI IN INTERESI za wordlist?
+    interest_keywords = ['rad', 'obožujem', 'hobi', 'hobby', 'like', 'love', 'zanimanje']
+    sentences = full_text.split('.')
+
+    for s in sentences:
+        clean_s = clean_text(s)
+        if any(kw in clean_s.lower() for kw in interest_keywords) and len(clean_s) < 150:
+            findings.append({'type': 'INTEREST_HOBBY', 'sel': 'content_analysis', 'txt': clean_s, 'href': 'Wordlist Vir'})
+            
+    return findings
 
 def scrape_url(input_url):
     url = normalize_url(input_url)
-    job = create_job(url)
+
+    res_job = query("INSERT INTO scrape_jobs (url, status) VALUES (:url, 'queued') RETURNING id", {"url": url})
+    #id iz baze da lah kasneje uporabis
+    job_id = res_job[0]['id']
     
     try:
-        mark_job_status(job['id'], 'running')
+        #za sledenje, job kot "running"
+        query("UPDATE scrape_jobs SET status = 'running', started_at = now() WHERE id = :id", {"id": job_id})
         
-        headers = {
-            'User-Agent': 'webscraper-python/0.1',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
-        }
-        
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0'}
         response = requests.get(url, timeout=20, headers=headers)
-        html = response.text
-        soup = BeautifulSoup(html, 'html.parser')
+
+        #html v objektno strukturo z beautiful soup
+        soup = BeautifulSoup(response.text, 'html.parser')
+
+        title = clean_text(soup.title.string if soup.title else 'Brez naslova')
+        #hash se ustvari, da nemores iste strani scrapat dvarkat
+        content_hash = hashlib.sha256(response.text.encode('utf-8')).hexdigest()
         
-        # Osnovni metapodatki
-        title = clean_text(soup.title.string if soup.title else '')
-        desc_tag = soup.find('meta', attrs={'name': 'description'})
-        description = clean_text(desc_tag['content'] if desc_tag else '')
-        content_hash = hashlib.sha256(html.encode('utf-8')).hexdigest()
-        
-        # Shranjevanje strani
         page_res = query(
-            """INSERT INTO scraped_pages 
-               (job_id, url, final_url, http_status, title, description, content_hash, raw_html)
-               VALUES (:job_id, :url, :final_url, :status, :title, :desc, :hash, :html)
-               RETURNING id""",
-            {
-                "job_id": job['id'], "url": url, "final_url": response.url,
-                "status": response.status_code, "title": title, "desc": description,
-                "hash": content_hash, "html": html
-            }
+            """INSERT INTO scraped_pages (job_id, url, final_url, http_status, title, content_hash, raw_html, scraped_at)
+               VALUES (:job_id, :url, :final_url, :status, :title, :hash, :html, now()) RETURNING id""",
+            {"job_id": job_id, "url": url, "final_url": response.url, "status": response.status_code, 
+             "title": title, "hash": content_hash, "html": response.text}
         )
-        
         page_id = page_res[0]['id']
-        items = extract_items(soup)
+
+        #vsi regex ukazi, ki filtrirajo content
+        items = analyze_content(soup)
         
-        # Shranjevanje itemov
+        #vsako scrape-ano stvar zapisemo
         for item in items:
             query(
-                """INSERT INTO scraped_items (page_id, item_type, selector, text, href)
-                   VALUES (:page_id, :type, :sel, :txt, :href)""",
-                {
-                    "page_id": page_id, "type": item['item_type'], 
-                    "sel": item['selector'], "txt": item['text'], "href": item['href']
-                }
+                "INSERT INTO scraped_items (page_id, item_type, selector, text, href) VALUES (:page_id, :type, :sel, :txt, :href)",
+                {"page_id": page_id, "type": item['type'], "sel": item['sel'], "txt": item['txt'], "href": item['href']}
             )
             
-        mark_job_status(job['id'], 'success')
-        return {"job_id": job['id'], "status": "success", "item_count": len(items)}
+        #spet se updata stnje
+        query("UPDATE scrape_jobs SET status = 'success', finished_at = now() WHERE id = :id", {"id": job_id})
+        return {"page_id": page_id, "status": "success", "found_items": len(items)}
         
     except Exception as e:
-        mark_job_status(job['id'], 'failed', error=str(e))
+        query("UPDATE scrape_jobs SET status = 'failed', error = :err, finished_at = now() WHERE id = :id", 
+              {"id": job_id, "err": str(e)})
         raise e
-
-def osint_handle_search(handle):
-    # Ena poizvedba, ki združi vse (manj možnosti za blokado)
-    q = f'"{handle}" (site:instagram.com OR site:github.com OR site:twitter.com)'
-    results = []
-    try:
-        for url in search(q, num_results=5, sleep_interval=10):
-            if url:
-                results.append({
-                    "platform": "Najdeno",
-                    "title": "Socialni profil",
-                    "link": url,
-                    "snippet": f"Rezultat za {handle}"
-                })
-    except Exception as e:
-        print(f"NAPAKA: {e}")
-    return results
