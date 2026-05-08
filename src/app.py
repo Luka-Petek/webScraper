@@ -5,67 +5,139 @@ import pandas as pd
 import requests
 from scraper import scrape_url
 from database import query, check_database
+from datetime import datetime
 
 sys.path.append(os.path.dirname(__file__))
 
 st.set_page_config(page_title="WebScraper Master", page_icon="🕷️", layout="wide")
 
-with st.sidebar:
-    st.title("🕷️ WebScraper")
+st.markdown("""
+    <style>
+    .stMetric { background-color: #f8f9fa; padding: 15px; border-radius: 10px; border: 1px solid #eee; }
+    .stTable { border: none !important; }
+    .global-stats { background-color: #ffffff; padding: 20px; border-radius: 15px; border: 1px solid #e0e0e0; margin-bottom: 25px; }
+    </style>
+    """, unsafe_allow_html=True)
+
+def prikazi_rezultate_analize(page_id, url_title):
+    page_data = query("SELECT * FROM scraped_pages WHERE id = :id", {"id": page_id})[0]
+    items = query("SELECT item_type, text, href FROM scraped_items WHERE page_id = :id", {"id": page_id})
     
-    # Izpis ce baza vreji dela
-    db_ok = False
-    try:
-        if check_database():
-            st.success("Baza: Povezano")
-            db_ok = True
-    except:
+    st.divider()
+    col1, col2 = st.columns([1, 2])
+    
+    with col1:
+        st.info(f"### 📋 Povzetek: {url_title}")
+        st.write(f"**URL:** {page_data['url']}")
+        st.write(f"**Čas:** {page_data['scraped_at']}")
+        
+        if items:
+            df_items = pd.DataFrame(items)
+            st.bar_chart(df_items['item_type'].value_counts())
+            st.metric("Najdb na tej strani", len(items))
+
+    with col2:
+        st.success(f"### 🔍 Analiza vsebine")
+        if items:
+            df_items = pd.DataFrame(items)
+            for it_type in df_items['item_type'].unique():
+                with st.expander(f"Kategorija: {it_type} ({len(df_items[df_items['item_type']==it_type])})", expanded=True):
+                    filtered = df_items[df_items['item_type'] == it_type][['text', 'href']]
+                    st.table(filtered)
+        else:
+            st.warning("Ni najdenih podatkov.")
+
+with st.sidebar:
+    st.title("🕷️ Scraper Menu")
+    db_ok = check_database()
+    if db_ok:
+        st.success("Baza: Povezano")
+        stats_count = query("SELECT COUNT(*) as c FROM scraped_pages")[0]['c']
+        st.metric("Vseh arhiviranih strani", stats_count)
+    else:
         st.error("Baza: Napaka")
     
     st.divider()
-    st.markdown("### API Dostop")
-    st.markdown("[Odpri Swagger UI (Docs)](http://localhost:8000/docs)")
-    st.caption("Za testiranje POST/GET zahtevkov")
+    if st.button("🔄 Osveži vmesnik", use_container_width=True):
+        st.rerun()
 
-st.title("Upravljanje s podatki")
+st.title("Upravljanje s tarčami")
+tab1, tab2, tab3 = st.tabs(["📊 Globalni Pregled & Arhiv", "🚀 Novo Skeniranje", "✍️ Ročni Vnos"])
 
-tab1, tab2, tab3 = st.tabs(["📋 Pregled Baze", "🚀 Scraper", "✍️ Ročni vnos"])
-
+# tab1 - analitika
 with tab1:
-    st.subheader("Zadnji vpisi v bazi")
-    data = query("SELECT id, url, title, scraped_at FROM scraped_pages ORDER BY scraped_at DESC LIMIT 20")
-    if data:
-        st.dataframe(pd.DataFrame(data), use_container_width=True)
-    else:
-        st.info("Baza je trenutno prazna.")
+    if db_ok:
+        st.subheader("🌐 Globalna analitika baze")
+        
+        global_data = query("""
+            SELECT p.title, i.item_type, i.text 
+            FROM scraped_items i 
+            JOIN scraped_pages p ON i.page_id = p.id
+        """)
+        
+        if global_data:
+            df_global = pd.DataFrame(global_data)
+            
+            m1, m2, m3 = st.columns(3)
+            with m1:
+                st.metric("Skupno vseh najdb", len(df_global))
+            with m2:
+                top_target = df_global['title'].value_counts().idxmax()
+                st.metric("Najbolj bogata tarča", top_target)
+            with m3:
+                most_common_type = df_global['item_type'].value_counts().idxmax()
+                st.metric("Najpogostejši tip", most_common_type)
+            
+            #Graficni prikaz 
+            c1, c2 = st.columns(2)
+            with c1:
+                st.write("**Porazdelitev tipov podatkov (Globalno)**")
+                st.bar_chart(df_global['item_type'].value_counts())
+            with c2:
+                st.write("**Število najdb na posamezno tarčo**")
+                st.line_chart(df_global['title'].value_counts())
+        else:
+            st.info("Ni dovolj podatkov za globalno analitiko.")
+        
+        st.divider()
+        
+        st.subheader("📂 Posamični arhiv napadov")
+        pages = query("SELECT id, title, url FROM scraped_pages ORDER BY scraped_at DESC")
+        
+        if pages:
+            options = {f"{p['title']} - {p['url']}": p['id'] for p in pages}
+            selected_label = st.selectbox("Izberi specifičen zapis za podrobnosti:", ["-- Izberi iz arhiva --"] + list(options.keys()))
+            
+            if selected_label != "-- Izberi iz arhiva --":
+                prikazi_rezultate_analize(options[selected_label], selected_label)
+        else:
+            st.info("Arhiv je še prazen.")
 
-# Scraper z Regex analizo
+# tab2 - scanning
 with tab2:
-    st.subheader("Analiza tarče")
-    url_to_scrape = st.text_input("Vnesi URL za analizo (npr. lokalni demo):")
-    if st.button("Sproži globoko skeniranje"):
-        if url_to_scrape:
-            with st.spinner("Ekstrakcija kritičnih informacij..."):
+    st.subheader("Zagon nove analize")
+    url_input = st.text_input("Vnesi URL tarče:", placeholder="http://")
+    
+    if st.button("Sproži skeniranje", use_container_width=True):
+        if url_input:
+            with st.spinner("Scraping v teku..."):
                 try:
-                    res = scrape_url(url_to_scrape)
-                    st.success(f"Skeniranje končano! Najdenih {res['found_items']} vektorjev napada.")
-                    
-                    items = query("SELECT item_type, text, href FROM scraped_items WHERE page_id = :id", {"id": res['page_id']})
-                    st.table(pd.DataFrame(items))
+                    res = scrape_url(url_input)
+                    st.toast("Skeniranje uspešno!", icon="✅")
+                    prikazi_rezultate_analize(res['page_id'], url_input)
                 except Exception as e:
                     st.error(f"Napaka: {e}")
+        else:
+            st.warning("Vnesi URL!")
 
-# Ročni vnos
 with tab3:
-    st.subheader("Ročno dodajanje informacij")
+    st.subheader("Ročni vnos")
     with st.form("manual_entry"):
         m_url = st.text_input("URL:")
-        m_title = st.text_input("Ime tarče:")
-        m_desc = st.text_area("Opombe (npr. ugotovljeno geslo):")
+        m_title = st.text_input("Ime:")
+        m_desc = st.text_area("Opombe:")
         if st.form_submit_button("Shrani"):
-            query("INSERT INTO scraped_pages (url, title, description, scraped_at) VALUES (:u, :t, :d, now())",
-                  {"u": m_url, "t": m_title, "d": m_desc})
-            st.success("Shranjeno.")
-
-if st.button("🔄 Osveži vse"):
-    st.rerun()
+            ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            query("INSERT INTO scraped_pages (url, title, description, scraped_at) VALUES (:u, :t, :d, :ts)",
+                  {"u": m_url, "t": m_title, "d": m_desc, "ts": ts})
+            st.success("Podatki shranjeni.")
