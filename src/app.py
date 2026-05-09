@@ -19,6 +19,14 @@ st.markdown("""
     </style>
     """, unsafe_allow_html=True)
 
+def fix_encoding(text):
+    if not text:
+        return ""
+    try:
+        return text.encode('latin-1').decode('utf-8')
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return text
+    
 def prikazi_rezultate_analize(page_id, url_title):
     page_data = query("SELECT * FROM scraped_pages WHERE id = :id", {"id": page_id})[0]
     items = query("SELECT item_type, text, href FROM scraped_items WHERE page_id = :id", {"id": page_id})
@@ -42,7 +50,8 @@ def prikazi_rezultate_analize(page_id, url_title):
             df_items = pd.DataFrame(items)
             for it_type in df_items['item_type'].unique():
                 with st.expander(f"Kategorija: {it_type} ({len(df_items[df_items['item_type']==it_type])})", expanded=True):
-                    filtered = df_items[df_items['item_type'] == it_type][['text', 'href']]
+                    filtered = df_items[df_items['item_type'] == it_type][['text', 'href']].copy()
+                    filtered['text'] = filtered['text'].apply(fix_encoding)
                     st.table(filtered)
         else:
             st.warning("Ni najdenih podatkov.")
@@ -106,10 +115,21 @@ with tab1:
         
         if pages:
             options = {f"{p['title']} - {p['url']}": p['id'] for p in pages}
-            selected_label = st.selectbox("Izberi specifičen zapis za podrobnosti:", ["-- Izberi iz arhiva --"] + list(options.keys()))
+            col_sel, col_del = st.columns([4, 1])
+            
+            with col_sel:
+                selected_label = st.selectbox("Izberi specifičen zapis za podrobnosti:", ["-- Izberi iz arhiva --"] + list(options.keys()), label_visibility="collapsed")
             
             if selected_label != "-- Izberi iz arhiva --":
-                prikazi_rezultate_analize(options[selected_label], selected_label)
+                page_id = options[selected_label]
+                
+                with col_del:
+                    if st.button("🗑️ Izbriši", use_container_width=True):
+                        query("DELETE FROM scraped_items WHERE page_id = :id", {"id": page_id})
+                        query("DELETE FROM scraped_pages WHERE id = :id", {"id": page_id})
+                        st.rerun()
+                
+                prikazi_rezultate_analize(page_id, selected_label)
         else:
             st.info("Arhiv je še prazen.")
 
