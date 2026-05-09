@@ -16,7 +16,8 @@ RUN pip install --no-cache-dir \
     fastapi \
     uvicorn \
     sqlalchemy \
-    googlesearch-python
+    googlesearch-python \
+    python-dotenv
 # Kopiramo kodo
 COPY . .
 
