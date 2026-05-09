@@ -37,40 +37,77 @@ def mark_job_status(job_id, status, error=None):
 # link za demo scrape-anje
 # http://host.docker.internal:8001/demo.html
 
-def analyze_content(soup):
+def analyze_content(soup, current_url=""):
     findings = []
+    #odstrani vse html znacke
     full_text = soup.get_text(separator=" ") 
 
-    #URE... matchanje dvopicja in st
-    time_pattern = r'\b((?:[01]?\d|2[0-3])[:.][0-5]\d(?:\s?[ap]m)?)\b'
+    #avtomatsko ugotovimo domeno trenutne strani, da jo dinamično filtriramo pri uporabniških imenih
+    domain_to_exclude = ""
+    if current_url:
+        parsed = urlparse(current_url)
+        domain_to_exclude = parsed.netloc.lower().replace('www.', '')
+
+    # URE... matchanje dvopicja in st (Zazna tudi ure ločene s piko ali vezajem, npr. 14.00, 08:00-17:00)
+    time_pattern = r'\b((?:[01]?\d|2[0-3])\s?[:.-]\s?[0-5]\d(?:\s?[ap]m)?)\b'
     times = re.findall(time_pattern, full_text, re.IGNORECASE)
 
     for t in set(times):
-        findings.append({'type': 'CRITICAL_TIME', 'sel': 'regex', 'txt': t, 'href': 'Potencialna ura aktivnosti'})
+        findings.append({'type': 'CRITICAL_TIME', 'sel': 'regex', 'txt': t.strip(), 'href': 'Potencialna ura aktivnosti'})
 
-    #USERNAME & HANDLI (za wordlist moznih gesel)
+    # USERNAME & HANDLI (za wordlist moznih gesel - dinamično filtrirano glede na domeno!)
     user_pattern = r'@([A-Za-z0-9_.-]+)'
     users = re.findall(user_pattern, full_text)
 
+    #lovljenje podvvojenih uporabnikov/mailov, ker jih ze prej regex (ti so odvec/ponovljeni)
     for u in set(users):
+        u_clean = u.lower().strip()
+        if domain_to_exclude and domain_to_exclude in u_clean:
+            continue
+        if u_clean in ['gmail.com', 'outlook.com', 'yahoo.com', 'hotmail.com']:
+            continue
+            
         findings.append({'type': 'USER_HANDLE', 'sel': 'regex', 'txt': u, 'href': 'Najden handle'})
 
-    #EMAIL
+    # EMAIL
     email_pattern = r'[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,4}'
     emails = re.findall(email_pattern, full_text, re.IGNORECASE)
 
     for e in set(emails):
-        findings.append({'type': 'EMAIL', 'sel': 'regex', 'txt': e, 'href': 'Kontaktni podatek'})
+        findings.append({'type': 'EMAIL', 'sel': 'regex', 'txt': e.lower(), 'href': 'Kontaktni podatek'})
 
-    #HOBIJI IN INTERESI za wordlist?
-    interest_keywords = ['rad', 'obožujem', 'hobi', 'hobby', 'like', 'love', 'zanimanje']
-    sentences = full_text.split('.')
+    # HOBIJI IN INTERESI za wordlist?
+    interest_keywords = [
+        # Slovenski vzorci
+        'rad', 'rada', 'obožujem', 'hobi', 'hobby', 'zanimanje', 'prostem času', 'šport', 
+        'treniram', 'igram', 'strast', 'ljubitelj', 'zbiram', 'vikend', 'rojst', 'kraj', 
+        'stanuje', 'živim', 'delam kot', 'pes ', 'mačka ', 'hišni lju',
+        # Angleški vzorci
+        'love', 'like', 'passionate', 'free time', 'weekend', 'born in', 'living in', 
+        'collecting', 'fan of', 'player', 'enjoy', 'favorite', 'pet ', 'dog ', 'cat '
+    ]
+    
+    #razdelimo po pikah, klicajih, vprašajih in novih vrsticah, da ulovimo tudi sezname in tabele
+    segments = re.split(r'[.!?\n]', soup.get_text())
 
-    for s in sentences:
+    for s in segments:
         clean_s = clean_text(s)
-        if any(kw in clean_s.lower() for kw in interest_keywords) and len(clean_s) < 150:
-            findings.append({'type': 'INTEREST_HOBBY', 'sel': 'content_analysis', 'txt': clean_s, 'href': 'Wordlist Vir'})
-            
+        #sestevek ne sme biti predlog,prekratek
+        if 8 < len(clean_s) < 180:
+            if any(kw in clean_s.lower() for kw in interest_keywords):
+                findings.append({'type': 'INTEREST_HOBBY', 'sel': 'content_analysis', 'txt': clean_s, 'href': 'Osebni podatek (Wordlist Vir)'})
+                
+    role_keywords = [
+        'direktor', 'director', 'vodja', 'head', 'upravljavec', 'manager', 'svetovalec', 'advisor',
+        'analitik', 'analyst', 'razvijalec', 'developer', 'inženir', 'engineer', 'uprava', 'board',
+        'skrbnik', 'administrator', 'specialist', 'coordinat', 'koordinator', 'svetovalka'
+    ]
+    for element in soup.find_all(['p', 'div', 'span', 'h2', 'h3', 'h4', 'li', 'td']):
+        text_line = clean_text(element.get_text())
+        if 5 < len(text_line) < 100:
+            if any(role in text_line.lower() for role in role_keywords):
+                findings.append({'type': 'ROLE_FUNCTION', 'sel': 'html_structure', 'txt': text_line, 'href': 'Vloga / Funkcija v podjetju'})
+                
     return findings
 
 def scrape_url(input_url):
@@ -102,8 +139,8 @@ def scrape_url(input_url):
         )
         page_id = page_res[0]['id']
 
-        #vsi regex ukazi, ki filtrirajo content
-        items = analyze_content(soup)
+        #vsi regex ukazi, ki filtrirajo content (tukaj zdaj podamo še URL za dinamično filtriranje domen)
+        items = analyze_content(soup, current_url=url)
         
         #vsako scrape-ano stvar zapisemo
         for item in items:
