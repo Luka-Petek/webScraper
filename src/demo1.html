@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Janez Hribar | Produktni inženir & Arhitekt</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #ffffff;
+            --text: #1a1a1a;
+            --secondary: #666666;
+            --accent: #000000;
+            --line: #eaeaea;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            line-height: 1.7;
+        }
+
+        .wrapper {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 80px 40px;
+        }
+
+        header {
+            margin-bottom: 100px;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            font-weight: 600;
+            margin: 0 0 10px 0;
+            letter-spacing: -0.02em;
+        }
+
+        .title-sub {
+            font-size: 1.2rem;
+            color: var(--secondary);
+            font-weight: 300;
+        }
+
+        section {
+            margin-bottom: 80px;
+        }
+
+        h2 {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: var(--secondary);
+            margin-bottom: 30px;
+            border-bottom: 1px solid var(--line);
+            padding-bottom: 10px;
+        }
+
+        .content {
+            font-size: 1.15rem;
+            font-weight: 400;
+            color: #333;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+        }
+
+        .contact-item {
+            margin-bottom: 20px;
+        }
+
+        .label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--secondary);
+            margin-bottom: 5px;
+        }
+
+        footer {
+            margin-top: 150px;
+            padding-top: 40px;
+            border-top: 1px solid var(--line);
+            font-size: 0.9rem;
+            color: var(--secondary);
+            text-align: center;
+        }
+
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: 1fr; }
+            h1 { font-size: 2.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <header>
+        <h1>Janez Hribar</h1>
+        <div class="title-sub">Svetovalec za digitalno transformacijo in sistemsko optimizacijo</div>
+    </header>
+
+    <section>
+        <h2>O meni</h2>
+        <div class="content">
+            Svoje delo razumem kot most med kompleksno tehnologijo in končnimi uporabniki. Skozi leta sem ugotovil, da preprosto obožujem proces dekonstrukcije težav na obvladljive korake. Kadar nisem pred zaslonom, moj primarni hobi predstavlja fotografija v naravi, saj rad raziskujem neokrnjene kotičke gora, kar mi daje svežo perspektivo za kreativno reševanje problemov v pisarni.
+        </div>
+    </section>
+
+    <div class="grid">
+        <section>
+            <h2>Dosegljivost</h2>
+            <div class="content">
+                <div class="contact-item">
+                    <span class="label">Dnevni pregled sistemov</span>
+                    <span>Vsak delovnik se v delovne procese vključim ob 07:45 in poskrbim za sinhronizacijo baz.</span>
+                </div>
+                <div class="contact-item">
+                    <span class="label">Popoldanske konzultacije</span>
+                    <span>Za zunanje partnerje sem ponavadi na voljo do 18:20, ko zaključim z administrativnimi nalogami.</span>
+                </div>
+            </section>
+
+        <section>
+            <h2>Kontakt in omrežja</h2>
+            <div class="content">
+                <div class="contact-item">
+                    <span class="label">Neposredni naslov</span>
+                    <span>janez.hribar@h-solutions.si</span>
+                </div>
+                <div class="contact-item">
+                    <span class="label">Splošne poizvedbe</span>
+                    <span>info.center@h-solutions.si</span>
+                </div>
+                <div class="contact-item">
+                    <span class="label">Digitalni profili</span>
+                    <span>@jh_systems_pro — @hribar_dev_hub</span>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <footer>
+        &copy; 2026 Janez Hribar. Zasebni portfolio za profesionalne namene.
+    </footer>
+</div>
+
+</body>
+</html>
