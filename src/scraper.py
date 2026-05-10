@@ -78,11 +78,9 @@ def analyze_content(soup, current_url=""):
 
     # HOBIJI IN INTERESI za wordlist?
     interest_keywords = [
-        # Slovenski vzorci
         'rad', 'rada', 'obožujem', 'hobi', 'hobby', 'zanimanje', 'prostem času', 'šport', 
         'treniram', 'igram', 'strast', 'ljubitelj', 'zbiram', 'vikend', 'rojst', 'kraj', 
         'stanuje', 'živim', 'delam kot', 'pes ', 'mačka ', 'hišni lju',
-        # Angleški vzorci
         'love', 'like', 'passionate', 'free time', 'weekend', 'born in', 'living in', 
         'collecting', 'fan of', 'player', 'enjoy', 'favorite', 'pet ', 'dog ', 'cat '
     ]
