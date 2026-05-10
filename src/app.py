@@ -72,7 +72,7 @@ with st.sidebar:
         st.rerun()
 
 st.title("Upravljanje s tarčami")
-tab1, tab2, tab3, tab4 = st.tabs(["📊 Globalni Pregled & Arhiv", "🚀 Novo Skeniranje", "✍️ Ročni Vnos", "🤖 Ollama LLM assistant"])
+tab1, tab2, tab3, tab4 = st.tabs(["📊 Globalni Pregled & Arhiv", "🚀 Novo Skeniranje", "✍️ Ročni Vnos", "🤖 AI assistant"])
 
 # tab1 - analitika
 with tab1:
@@ -183,7 +183,9 @@ with tab4:
             formatted_data = f"TARČA: {target_info['title']}\nURL: {target_info['url']}\n\nPRIDOBLJENI REZULTATI S SKENIRANJA:\n"
             if target_items:
                 for idx, item in enumerate(target_items, 1):
-                    formatted_data += f"{idx}. [{item['item_type']}] - {item['text']}\n"
+
+                    varno_besedilo = fix_encoding(item['text'])
+                    formatted_data += f"{idx}. [{item['item_type']}] - {varno_besedilo}\n"
             else:
                 formatted_data += "Ni najdenih podatkov za to tarčo.\n"
 
@@ -209,39 +211,29 @@ with tab4:
             st.write("#### 🛠️ Kaj želite, da LLM stori s temi podatki?")
             
             c1, c2, c3 = st.columns(3)
-            ai_action = None
-            prompt_injection_text = ""
+            vnos_za_llm = ""
 
-            #ta meni je samo podajanje razlicnih promptou ...
             with c1:
                 if st.button("🔑 1. Grajenje Wordlista", use_container_width=True):
-                    ai_action = "wordlist"
-                    prompt_injection_text = "Izvleci vse osebne interese, hobije, imena in posebne besede ter na podlagi njih ustvari seznam vsaj 10 predlogov kompleksnih gesel (npr. z zamenjavo črk s številkami, kot je 'a' -> '4') za te zaposlene."
+                    vnos_za_llm = "Izvleci vse osebne interese, hobije, imena in posebne besede ter na podlagi njih ustvari dolg seznam predlogov kompleksnih gesel (npr. z zamenjavo črk s številkami, kot je 'a' -> '4') za te zaposlene."
             with c2:
                 if st.button("🎣 2. Simulacija Phishing Napada", use_container_width=True):
-                    ai_action = "phishing"
-                    prompt_injection_text = "Predlagaj scenarij ciljanega phishing (spear phishing) napada na zaposlene, ki izkorišča njihove odkrite vloge v podjetju ali hobije. Napiši primer prepričljivega e-maila v slovenščini."
+                    vnos_za_llm = "Predlagaj scenarij ciljanega phishing (spear phishing) napada na zaposlene, ki izkorišča njihove odkrite vloge v podjetju ali hobije. Napiši primer prepričljivega e-maila v slovenščini."
             with c3:
                 if st.button("👤 3. Profilacija in Tveganja", use_container_width=True):
-                    ai_action = "profiling"
-                    prompt_injection_text = "Naredi celovito varnostno oceno profilov teh zaposlenih. Katere osebe predstavljajo največjo varnostno grožnjo za podjetje glede na njihove vloge in zakaj?"
+                    vnos_za_llm = "Naredi celovito varnostno oceno profilov teh zaposlenih. Katere osebe predstavljajo največjo varnostno grožnjo za podjetje glede na njihove vloge in zakaj?"
 
             st.write("---")
             custom_question = st.text_input("Ali pa zastavite poljubno vprašanje AI Kopilotu:", placeholder="Npr. Kakšno geslo bi imel Mitja glede na njegove hobije?")
 
-            vnos_za_llm = ""
-            if ai_action:
-                vnos_za_llm = prompt_injection_text
-            elif custom_question:
+            if custom_question:
                 if st.button("Pošlji vprašanje", use_container_width=True):
                     vnos_za_llm = custom_question
 
             if vnos_za_llm:
-                with st.spinner("AI premišljuje in analizira podatke..."):
-                    odgovor = poslji_v_ollamo(sistemski_prompt, vnos_za_llm)
-                    
-                    st.success("🤖 Odgovor AI Kopilota:")
-                    st.markdown(odgovor)
+                st.success("🤖 Odgovor AI Kopilota:")
+                with st.spinner("Local LLM is gathering info..."):
+                    st.write_stream(poslji_v_ollamo(sistemski_prompt, vnos_za_llm))
                     
         else:
             st.info("V bazi nimaš še nobene uspešno poskenirane strani za analizo.")

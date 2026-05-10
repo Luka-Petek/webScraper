@@ -76,3 +76,5 @@ curl -X POST http://localhost:3000/api/scrape \
 - dodaj Playwright za strani, ki potrebujejo JavaScript rendering
 - dodaj migracije namesto samo `init.sql`
 - dodaj ločene tipe itemov glede na ciljne strani
+
+
