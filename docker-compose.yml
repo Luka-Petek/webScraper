@@ -1,19 +1,26 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM python:3.11-slim
+        WORKDIR /app
+        RUN apt-get update && apt-get install -y build-essential libpq-dev && rm -rf /var/lib/apt/lists/*
+        RUN pip install --no-cache-dir streamlit pandas psycopg2-binary requests beautifulsoup4 fastapi uvicorn sqlalchemy googlesearch-python python-dotenv
+        COPY . .
     container_name: webscraper_app
     ports:
       - "8501:8501"
-      - "8000:8000"
+      - "8005:8005"
     volumes:
-      - .:/app
+      - /mnt/pool1/projects/webScraper/src:/app
     command: >
-      sh -c "python src/main.py & streamlit run src/app.py --server.port=8501 --server.address=0.0.0.0"
+      sh -c "python -m streamlit run app.py --server.port=8501 --server.address=0.0.0.0"
     environment:
-      - PYTHONPATH=/app/src
-      - DATABASE_URL=postgresql://scraper:scraper@postgres:5432/webscraper
-      - STREAMLIT_SERVER_PORT=8501
-      - STREAMLIT_SERVER_ADDRESS=0.0.0.0
+      PYTHONPATH: /app
+      DATABASE_URL: postgresql://scraper:scraper@postgres:5432/webscraper
+      STREAMLIT_SERVER_PORT: 8501
+      STREAMLIT_SERVER_ADDRESS: 0.0.0.0
     depends_on:
       postgres:
         condition: service_healthy
@@ -30,7 +37,7 @@ services:
       POSTGRES_DB: webscraper
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - /mnt/pool1/projects/webScraper/database/init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -42,11 +49,12 @@ services:
     image: python:3.11-slim
     container_name: demo_target
     volumes:
-      - ./src:/app
+      - /mnt/pool1/projects/webScraper/src:/app
     working_dir: /app
     command: python -m http.server 8001
     ports:
-      - "8001:8001"
+      - "8002:8002"
+    restart: unless-stopped
 
 volumes:
   postgres_data:
